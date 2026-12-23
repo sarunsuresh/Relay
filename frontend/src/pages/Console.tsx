@@ -1,12 +1,17 @@
-import { useEffect, useState } from "react";
+import { Walkthrough, type TourControl } from "../components/Walkthrough";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, NavLink, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
   BookOpen,
+  Compass,
   Braces,
   ChevronDown,
   ChevronRight,
   CircleUserRound,
+  ChartNoAxesCombined,
+  CreditCard,
+  FlaskConical,
   Gauge,
   HeartPulse,
   KeyRound,
@@ -28,20 +33,27 @@ import { useSession } from "./Auth";
 import { Admin } from "./Admin";
 import { Workspace } from "./Workspace";
 
+import { Avatar, Keys, Settings, useProfile } from "./Account";
+import { Billing, Insights } from "./Insights";
+import { Playground } from "./Playground";
+
 const groups: [string, [string, string, LucideIcon][]][] = [
   [
     "Workspace",
     [
       ["", "Overview", LayoutDashboard],
+      ["insights", "Insights", ChartNoAxesCombined],
       ["endpoints", "Endpoints", Webhook],
       ["events", "Events", Braces],
       ["deliveries", "Deliveries", Send],
     ],
   ],
   [
-    "Configuration",
+    "Tools & account",
     [
+      ["playground", "Playground", FlaskConical],
       ["keys", "API Keys", KeyRound],
+      ["billing", "Billing", CreditCard],
       ["settings", "Settings", Settings2],
     ],
   ],
@@ -58,7 +70,10 @@ const groups: [string, [string, string, LucideIcon][]][] = [
 ];
 
 export function Console({ preview = false }: { preview?: boolean }) {
+  const tour = useRef<TourControl>(null);
   const session = useSession(!preview);
+  const context = { preview, uid: preview ? "demo" : (session.data?.sub ?? "") };
+  const profile = useProfile(context);
   const logout = useMutation({ mutationFn: signOut });
   const { pathname, search } = useLocation();
   const base = preview ? "/preview" : "/console";
@@ -83,6 +98,12 @@ export function Console({ preview = false }: { preview?: boolean }) {
     document.addEventListener("keydown", esc);
     return () => document.removeEventListener("keydown", esc);
   }, []);
+  useEffect(() => {
+    document.title = (title || "Console") + " · Relay";
+    return () => {
+      document.title = "Relay";
+    };
+  }, [title]);
   if (!preview) {
     if (session.isLoading) return <Loading />;
     if (session.error && !session.data)
@@ -117,7 +138,7 @@ export function Console({ preview = false }: { preview?: boolean }) {
               <NavLink
                 key={target}
                 end
-                className="navitem"
+                className={target === path ? "navitem active" : "navitem"}
                 to={base + (target ? "/" + target : "")}
                 title={label}
               >
@@ -149,53 +170,97 @@ export function Console({ preview = false }: { preview?: boolean }) {
             >
               <Menu />
             </button>
-            <span className="subtle desktop">
-              {path.startsWith("admin") ? "Administration" : "Workspace"}
+            <span className="subtle desktop workspace-name">
+              {path.startsWith("admin")
+                ? "Administration"
+                : (profile.data?.workspace ?? "Workspace")}
             </span>
             <ChevronRight className="desktop" />
             {title}
           </div>
-          {preview ? (
-            <Link className="textlink" to="/register">
-              Get started <ChevronRight />
-            </Link>
-          ) : (
-            <div
-              className="relative"
-              onBlur={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
-              }}
+          <div className="bar-actions">
+            <button
+              className="textlink replay-tour"
+              aria-label="Replay tour"
+              title="Replay tour"
+              onClick={() => tour.current?.start()}
             >
-              <button className="account" aria-expanded={menu} onClick={() => setMenu(!menu)}>
-                <CircleUserRound />
-                Account
-                <ChevronDown />
-              </button>
-              {menu && (
-                <div className="menu">
-                  <small>
-                    {session.data?.role} · {session.data?.sub.slice(0, 8)}
-                  </small>
-                  <Link to="/console/settings" onClick={() => setMenu(false)}>
-                    Settings
-                  </Link>
-                  <button onClick={() => logout.mutate()} disabled={logout.isPending}>
-                    <LogOut />
-                    Sign out
-                  </button>
-                  <ErrorBox error={logout.error} />
-                </div>
-              )}
-            </div>
-          )}
+              <Compass />
+              <span className="desktop">Tour</span>
+            </button>
+            {preview ? (
+              <Link className="textlink" to="/register">
+                Get started <ChevronRight />
+              </Link>
+            ) : (
+              <div
+                className="relative"
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) setMenu(false);
+                }}
+              >
+                <button
+                  aria-label="Account menu"
+                  className="account"
+                  aria-expanded={menu}
+                  onClick={() => setMenu(!menu)}
+                >
+                  {profile.data ? (
+                    <>
+                      <Avatar profile={profile.data} />
+                      <span className="desktop account-name">{profile.data.name}</span>
+                    </>
+                  ) : (
+                    <CircleUserRound />
+                  )}
+                  <ChevronDown />
+                </button>
+                {menu && (
+                  <div className="menu">
+                    <small>
+                      {session.data?.role} · {session.data?.sub.slice(0, 8)}
+                    </small>
+                    <Link to="/console/billing" onClick={() => setMenu(false)}>
+                      Billing
+                    </Link>
+                    <Link to="/console/settings" onClick={() => setMenu(false)}>
+                      Settings
+                    </Link>
+                    <button onClick={() => logout.mutate()} disabled={logout.isPending}>
+                      <LogOut />
+                      Sign out
+                    </button>
+                    <ErrorBox error={logout.error} />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </header>
         {preview && (
           <div className="banner">
-            Sample workspace · All records are illustrative. <Link to="/login">Sign in</Link>
+            Demo workspace · Sample data. <Link to="/login">Sign in</Link>
           </div>
         )}
         <main className="workspace" key={path}>
-          {path.startsWith("admin") && admin ? (
+          <Walkthrough
+            key={context.uid}
+            uid={context.uid}
+            path={path}
+            title={title}
+            control={tour}
+          />
+          {path === "settings" ? (
+            <Settings {...context} />
+          ) : path === "keys" ? (
+            <Keys {...context} />
+          ) : path === "insights" ? (
+            <Insights {...context} />
+          ) : path === "billing" ? (
+            <Billing {...context} />
+          ) : path === "playground" ? (
+            <Playground {...context} />
+          ) : path.startsWith("admin") && admin ? (
             <Admin title={title} path={path} />
           ) : (
             <Workspace

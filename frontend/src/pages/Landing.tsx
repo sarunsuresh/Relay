@@ -1,3 +1,4 @@
+import { RouteDiagram, WebhookExchange } from "../components/WebhookExchange";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -18,7 +19,7 @@ import { Logo, CopyButton, Status } from "../components/ui";
 import { Diagram } from "../components/Diagram";
 import { destinations, records } from "../preview";
 
-const example = `curl -X POST http://127.0.0.1:3000/webhooks \\
+const example = `curl -X POST ${location.origin}/webhooks \\
   -H "Authorization: Bearer $TOKEN" \\
   -H "Content-Type: application/json" \\
   -d '{
@@ -207,16 +208,16 @@ export function Landing() {
               uncertainty<span>.</span>
             </h1>
             <p>
-              Send events once. Relay stores them, queues delivery, and records what happens at
-              every endpoint.
+              Receive JSON webhooks from any service. Relay queues each webhook and tracks delivery
+              to your endpoint.
             </p>
             <div className="flex gap-3 flex-wrap">
               <Link className="btn accent" to="/register">
                 Get started <ArrowRight />
               </Link>
-              <Link className="btn" to="/docs">
-                <BookOpen />
-                Documentation
+              <Link className="btn" to="/preview/playground">
+                <Braces />
+                Try playground
               </Link>
             </div>
           </div>
@@ -246,8 +247,9 @@ export function Landing() {
               send the request and record the HTTP status, duration and failure details.
             </p>
             <p>
-              <b>Planned</b> · Automatic retries with backoff, abandoned job recovery and manual
-              replay. Today, a failed delivery stays failed.
+              Enable retries for destinations that can handle duplicate events. Relay retries HTTP
+              5xx responses after 10 seconds and then 30 seconds. Inspect each attempt in
+              Deliveries.
             </p>
           </div>
         </section>
@@ -261,10 +263,10 @@ export function Landing() {
             <ol className="sequence">
               {[
                 "Register a named destination URL.",
-                "Submit a typed event and JSON payload.",
+                "Paste your incoming URL into the service that sends webhooks.",
                 "Relay persists the event and queues the job.",
                 "A worker sends the payload to your endpoint.",
-                "Inspect the outcome in the admin console.",
+                "Inspect the outcome in Deliveries.",
               ].map((s) => (
                 <li key={s}>{s}</li>
               ))}
@@ -286,47 +288,52 @@ export function Docs() {
           <BookOpen />
           Quickstart
         </div>
-        <h1>Send your first webhook</h1>
+        <h1>Receive your first webhook</h1>
         <p>
-          Start the API, scheduler and worker with PostgreSQL and Redis running. For local testing,
-          start the sample receiver with <code>node receiver.ts</code>.
+          Try <Link to="/preview/playground">the playground</Link> without an account. Relay echo
+          returns a real HTTP response with your sample JSON. Choose 422 or 503 to simulate a
+          failure.
         </p>
         <h2>1. Sign in</h2>
         <p>
-          <Link to="/register">Create an account</Link> or <Link to="/login">sign in</Link> and
-          complete Turnstile verification. Both forms start a session. To follow along in the
-          console, use the Send event button in Events.
+          <Link to="/register">Create an account</Link> or <Link to="/login">sign in</Link> to test
+          the full delivery pipeline. The public playground only sends a request to the echo
+          receiver.
+        </p>
+        <h2>2. Register a destination</h2>
+        <p>
+          Open <Link to="/console/endpoints">Endpoints</Link>, choose New endpoint and enter a name.
+          Enter the URL on your own service that accepts POST requests, such as{" "}
+          <code>https://api.example.com/orders</code>. Relay generates a private incoming URL for
+          this destination. To practice without a service, create a test receiver in{" "}
+          <Link to="/console/playground">Playground</Link>.
         </p>
         <p>
-          For API clients, <code>POST /auth/register</code> and <code>POST /auth/login</code>{" "}
-          require a fresh <code>turnstileToken</code> for the corresponding action alongside your
-          credentials. The curl example uses the returned <code>accessToken</code> as the shell
-          variable <code>TOKEN</code>. Keep it private.
+          Copy the incoming URL and keep it private. Anyone who has it can trigger deliveries. If it
+          leaks, rotate the URL and update your sender.
         </p>
-        <h2>2. Register an endpoint</h2>
+        <RouteDiagram />
+        <h2>3. Connect your sender</h2>
         <p>
-          Open <Link to="/console/endpoints">Endpoints</Link> or POST this JSON to{" "}
-          <code>/endpoints</code> with your bearer token. Copy the returned endpointId. This local
-          URL requires the development receiver exception.
+          Paste your incoming URL into the webhook settings of the service sending events. Choose
+          JSON and subscribe to the events you need. Relay does not verify provider signatures or
+          forward the original signed bytes. Use test events only. To test your incoming URL
+          locally, POST JSON to it with the curl command in the endpoint panel. A loopback address
+          only works locally.
         </p>
-        <pre>
-          {JSON.stringify(
-            { name: "Local receiver", url: "http://127.0.0.1:4000/receive" },
-            null,
-            2,
-          )}
-        </pre>
-        <h2>3. Submit the event</h2>
         <p>
-          Replace YOUR_ENDPOINT_UUID with the ID from step 2. The receiver gets only the payload and
-          an X-Relay-Event-Id header.
+          For scripted submissions, create a key under <Link to="/console/keys">API keys</Link>, set
+          the shell variable TOKEN to the key, and replace YOUR_ENDPOINT_UUID with the endpoint ID.
+          Keys only authorize POST /webhooks. Relay sends the payload as JSON with an
+          X-Relay-Event-Id header.
         </p>
         <Code />
         <h2>4. Check the result</h2>
+        <WebhookExchange destination="https://api.example.com/orders" />
         <p>
-          <code>202 Accepted</code> confirms storage. Save the event and delivery IDs. Check your
-          receiver for the payload or ask an administrator to inspect the delivery and attempts. A
-          failed attempt currently requires manual investigation.
+          Check <Link to="/console/deliveries">Deliveries</Link> for the latest attempt, latency and
+          payload. To retry manually, open the event in Playground. Confirming a live send creates a
+          new event and can repeat actions at your destination.
         </p>
       </main>
       <Footer />

@@ -20,3 +20,5 @@ function ipLimit(name: string, fallback: number, failedOnly = false) {
 
 export const registrationLimit = ipLimit("REGISTER_LIMIT_PER_15_MIN", 5);
 export const loginLimit = ipLimit("LOGIN_FAILURES_PER_15_MIN", 10, true);
+export const incomingLimit = ipLimit("INGRESS_LIMIT_PER_15_MIN", 600);
+export const verificationLimit = ipLimit("VERIFY_LIMIT_PER_15_MIN", 15);

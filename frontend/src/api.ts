@@ -84,14 +84,21 @@ export function refresh() {
   return refreshing;
 }
 
+export async function startRegistration(fields: unknown) {
+  const result = await request<Tokens | { previewCode?: string }>("/auth/register", fields);
+  if (!("accessToken" in result)) return result;
+  clearSession();
+  remember(result, generation);
+}
 export async function signIn(fields: {
   email: string;
   password: string;
   name?: string;
-  turnstileToken: string;
+  turnstileToken?: string;
+  code?: string;
 }) {
   const tokens = await request<Tokens>(
-    fields.name === undefined ? "/auth/login" : "/auth/register",
+    fields.name === undefined ? "/auth/login" : "/auth/verify",
     fields,
   );
   clearSession();

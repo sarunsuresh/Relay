@@ -1,10 +1,17 @@
+import { consumeCode, localTeamSignup, sendCode } from "../services/verification.ts";
 import { HttpError, methodNotAllowed } from "../middleware/errorHandler.ts";
-import { loginLimit, registrationLimit } from "../middleware/rateLimiter.ts";
+import { loginLimit, registrationLimit, verificationLimit } from "../middleware/rateLimiter.ts";
 import { verifyTurnstile } from "../middleware/authentication.ts";
 import express, { type Request, type Response } from "express";
 import { parse } from "cookie";
-import { validate, login, registration } from "../middleware/validation.ts";
+import { validate, login, registration, verification } from "../middleware/validation.ts";
 import { authenticate, register, refresh, logout } from "../services/auth.ts";
+
+async function createAccount(res: Response, fields: Parameters<typeof register>[0]) {
+  const result = await register(fields);
+  if (!result) throw new HttpError(409, "Email already registered");
+  sendTokens(res.status(201), result.tokens, result.user);
+}
 
 const cookieName = "relay_refresh";
 const cookieOptions = {
@@ -47,11 +54,19 @@ auth
     validate(registration),
     verifyTurnstile("register"),
     async (_req, res) => {
-      const result = await register(res.locals.body);
-      if (!result) throw new HttpError(409, "Email already registered");
-      sendTokens(res.status(201), result.tokens, result.user);
+      if (localTeamSignup(res.locals.body.email)) return createAccount(res, res.locals.body);
+      res.status(202).json(await sendCode(res.locals.body.email));
     },
   )
+  .all(methodNotAllowed("POST"));
+
+auth
+  .route("/verify")
+  .post(verificationLimit, json, validate(verification), async (_req, res) => {
+    const { code, ...fields } = res.locals.body;
+    await consumeCode(fields.email, code);
+    await createAccount(res, fields);
+  })
   .all(methodNotAllowed("POST"));
 
 auth

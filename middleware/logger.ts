@@ -10,5 +10,9 @@ export const assignRequestId: RequestHandler = (_req, res, next) => {
   requestId.run(id, next);
 };
 
-morgan.token<Request, Response>("path", req => req.originalUrl.split("?")[0]);
-export const logger = morgan(":date[iso] :res[x-request-id] :method :path :status :response-time ms :res[content-length]");
+morgan.token<Request, Response>("path", (req) =>
+  /^\/in\//i.test(req.originalUrl) ? "/in/[redacted]" : req.originalUrl.split("?")[0],
+);
+export const logger = morgan(
+  ":date[iso] :res[x-request-id] :method :path :status :response-time ms :res[content-length]",
+);

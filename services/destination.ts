@@ -28,8 +28,9 @@ async function resolveDestination(value: string) {
   if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.hash) {
     throw new DestinationError("Invalid destination");
   }
-  if (process.env.NODE_ENV !== "production" && process.env.ALLOW_LOCAL_RECEIVER === "true"
-      && url.href === "http://127.0.0.1:4000/receive") {
+  if (process.env.NODE_ENV !== "production" && (
+      (process.env.ALLOW_LOCAL_RECEIVER === "true" && url.href === "http://127.0.0.1:4000/receive")
+      || /^http:\/\/127\.0\.0\.1:3000\/playground\/receive\/(200|422|503)$/.test(url.href))) {
     return { url, address: "127.0.0.1" };
   }
   const host = url.hostname.replace(/^\[|\]$/g, "");

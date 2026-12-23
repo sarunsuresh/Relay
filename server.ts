@@ -1,3 +1,6 @@
+import { account, authorizeSubmission } from "./routes/account.ts";
+import { playground } from "./routes/playground.ts";
+import { incoming } from "./routes/incoming.ts";
 import express from "express";
 import { pool } from "./db/pool.ts";
 import { requireAuth } from "./middleware/authentication.ts";
@@ -13,10 +16,13 @@ const app = express();
 const json = express.json({ limit: "100kb" });
 
 app.use(assignRequestId, logger);
+app.use("/in", incoming);
 app.use("/auth", auth);
 app.use("/admin", requireAuth, requireAdmin, admin);
 app.use("/endpoints", requireAuth, json, endpoints);
-app.use("/webhooks", requireAuth, json, webhooks);
+app.use("/account", requireAuth, json, account);
+app.use("/playground", playground);
+app.use("/webhooks", authorizeSubmission, json, webhooks);
 app.use(notFound);
 app.use(handleError);
 

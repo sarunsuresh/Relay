@@ -1,0 +1,33 @@
+{
+  "name": "relay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server.ts",
+    "typecheck": "tsc --noEmit",
+    "db:check": "node --env-file-if-exists=.env db/check.ts",
+    "db:migrate": "node --env-file-if-exists=.env db/migrate.ts up",
+    "db:rollback": "node --env-file-if-exists=.env db/migrate.ts down",
+    "db:verify": "node --env-file-if-exists=.env db/migrate.ts verify",
+    "scheduler": "node --env-file-if-exists=.env scheduler/index.ts",
+    "worker": "node --env-file-if-exists=.env workers/index.ts"
+  },
+  "dependencies": {
+    "cookie": "^1.1.1",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.6",
+    "ipaddr.js": "^2.5.0",
+    "jose": "^6.3.1",
+    "morgan": "^1.12.1",
+    "pg": "^8.23.1",
+    "redis": "^6.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/morgan": "^1.9.10",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}

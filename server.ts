@@ -1,0 +1,28 @@
+import express from "express";
+import { pool } from "./db/pool.ts";
+import { requireAuth } from "./middleware/authentication.ts";
+import { requireAdmin } from "./middleware/authorization.ts";
+import { assignRequestId, logger } from "./middleware/logger.ts";
+import { notFound, handleError } from "./middleware/errorHandler.ts";
+import { admin } from "./routes/admin.ts";
+import { auth } from "./routes/auth.ts";
+import { endpoints } from "./routes/endpoints.ts";
+import { webhooks } from "./routes/webhooks.ts";
+
+const app = express();
+const json = express.json({ limit: "100kb" });
+
+app.use(assignRequestId, logger);
+app.use("/auth", auth);
+app.use("/admin", requireAuth, requireAdmin, admin);
+app.use("/endpoints", requireAuth, json, endpoints);
+app.use("/webhooks", requireAuth, json, webhooks);
+app.use(notFound);
+app.use(handleError);
+
+const server = app.listen(3000, "127.0.0.1", () => console.log("Relay listening at http://127.0.0.1:3000"));
+function shutdown() {
+  server.close(() => void pool.end());
+}
+process.once("SIGINT", shutdown);
+process.once("SIGTERM", shutdown);

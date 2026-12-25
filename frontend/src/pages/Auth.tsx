@@ -1,3 +1,4 @@
+import { GoogleLogin } from "../components/GoogleLogin";
 import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link, Navigate, useLocation } from "react-router-dom";
@@ -108,6 +109,7 @@ export function Auth({ register = false }: { register?: boolean }) {
               ? "Get a private incoming URL for each destination."
               : "Continue to your webhook console."}
         </p>
+        {!step && !session.isLoading && <GoogleLogin />}
         {session.isLoading ? (
           <Loading />
         ) : (

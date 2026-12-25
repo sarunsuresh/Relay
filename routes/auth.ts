@@ -5,7 +5,9 @@ import { verifyTurnstile } from "../middleware/authentication.ts";
 import express, { type Request, type Response } from "express";
 import { parse } from "cookie";
 import { validate, login, registration, verification } from "../middleware/validation.ts";
-import { authenticate, register, refresh, logout } from "../services/auth.ts";
+import { randomBytes } from "node:crypto";
+import { googleClient, googleUser } from "../services/google.ts";
+import { googleSession, authenticate, register, refresh, logout } from "../services/auth.ts";
 
 async function createAccount(res: Response, fields: Parameters<typeof register>[0]) {
   const result = await register(fields);
@@ -45,6 +47,23 @@ auth.use((req, res, next) => {
   next();
 });
 const json = express.json({ limit: "8kb" });
+
+const nonceCookie = "relay_google_nonce";
+auth.get("/google", (req, res) => {
+  if (!googleClient) return res.json({ enabled: false });
+  const current = parse(req.headers.cookie ?? "")[nonceCookie];
+  const nonce = current && /^[a-zA-Z0-9_-]{43}$/.test(current)
+    ? current : randomBytes(32).toString("base64url");
+  res.cookie(nonceCookie, nonce, { ...cookieOptions, maxAge: 600_000 });
+  res.json({ enabled: true, clientId: googleClient, nonce });
+});
+
+auth.post("/google", loginLimit, json, async (req, res) => {
+  const nonce = parse(req.headers.cookie ?? "")[nonceCookie];
+  const user = await googleUser(req.body?.credential, nonce);
+  res.clearCookie(nonceCookie, cookieOptions);
+  sendTokens(res, await googleSession(user));
+});
 
 auth
   .route("/register")

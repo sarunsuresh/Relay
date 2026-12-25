@@ -173,3 +173,16 @@ Relay is a learning project. Use sample data while evaluating it.
 - **Recovery.** A worker crash can leave an unacknowledged message pending. Automatic reclamation and recovery of stale database claims are still open work.
 - **Duplicate side effects.** Only enable retries for destinations that can safely handle repeated requests. Use the event ID to recognize retries. Resending from the Playground creates a new event ID.
 - **Billing.** Plan comparisons are illustrative. Relay does not collect payments or enforce paid quotas.
+
+### Google sign-in
+
+Create a Web application client in [Google Auth Platform](https://console.cloud.google.com/auth/clients).
+Add the exact frontend origin under Authorized JavaScript origins, including the scheme and any port.
+For local development use `http://localhost:5173` and open the app at that address.
+Set `GOOGLE_CLIENT_ID` on the API, apply `npm run db:migrate`, and restart the API.
+The Google popup needs no client secret or redirect URL. The button stays hidden without the client ID.
+
+New Gmail and Google Workspace accounts can sign up without a Relay email code.
+Existing password accounts keep their original login. Relay identifies returning Google users
+by Google's subject ID and never links accounts automatically by email.
+Run `node --test tests/google.test.mjs` to check token validation with local test keys.

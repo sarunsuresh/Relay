@@ -59,3 +59,7 @@ export async function refresh(token: string) {
 export async function logout(token: string) {
   await revokeToken(digest(token));
 }
+
+export function googleSession(user: { id: string; role: "admin" | "user" }) {
+  return issue(user.id, user.role);
+}

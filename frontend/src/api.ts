@@ -122,3 +122,12 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
     return request<T>(path, body, token);
   }
 }
+
+export function googleConfig() {
+  return request<{ enabled: false } | { enabled: true; clientId: string; nonce: string }>("/auth/google");
+}
+export async function googleLogin(credential: string) {
+  const tokens = await request<Tokens>("/auth/google", { credential });
+  clearSession();
+  remember(tokens, generation);
+}

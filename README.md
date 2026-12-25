@@ -150,7 +150,9 @@ For production sign-in, pass the **public** Turnstile site key at build time wit
 | Scheduler and dispatcher | `node scheduler/index.ts` |
 | Worker | `node workers/index.ts` |
 
-Set `RELAY_ORIGIN` to the public HTTPS origin and use addresses reachable from the containers for `DB_HOST` and `REDIS_URL`. The production API serves the built console on `PORT` (default 3000). Configure real Turnstile credentials, `TURNSTILE_HOSTNAME`, `SMTP_URL`, and `SMTP_FROM` for registration.
+Set `RELAY_ORIGIN` to the public HTTPS origin and use addresses reachable from the containers for `DB_HOST` and `REDIS_URL`. The production API serves the built console on `PORT` (default 3000). Configure real Turnstile credentials, and `TURNSTILE_HOSTNAME` for registration.
+
+For signup emails on Railway, set `RESEND_API_KEY` and `EMAIL_FROM` on the backend. Use `Relay <onboarding@resend.dev>` to test with your own Resend account email. Verify a sending domain before opening registration to others. When `RESEND_API_KEY` is unset, Relay uses `SMTP_URL` and `SMTP_FROM` instead.
 
 ## Development checks
 

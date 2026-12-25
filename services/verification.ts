@@ -5,15 +5,17 @@ import { pool, transaction } from "../db/pool.ts";
 import { HttpError } from "../middleware/errorHandler.ts";
 
 const { SMTP_URL, SMTP_FROM } = process.env;
+const resendKey = process.env.RESEND_API_KEY?.trim();
+const sender = resendKey ? process.env.EMAIL_FROM?.trim() : SMTP_FROM;
 const preview =
   process.env.NODE_ENV === "development" &&
   process.env.LOCAL_SIGNUP_PREVIEW === "true" &&
-  !SMTP_URL;
+  !resendKey && !SMTP_URL;
 export function localTeamSignup(email: string) {
   return preview && email.endsWith("@relay.io");
 }
 
-const transport = SMTP_URL ? nodemailer.createTransport(SMTP_URL) : null;
+const transport = !resendKey && SMTP_URL ? nodemailer.createTransport(SMTP_URL) : null;
 function digest(email: string, code: string) {
   return createHmac("sha256", process.env.JWT_SECRET!)
     .update((preview ? "preview:" : "signup:") + email + ":" + code)
@@ -31,7 +33,7 @@ export async function sendCode(email: string) {
       throw new HttpError(400, "This domain cannot receive email.");
     throw new HttpError(503, "Unable to check the email domain. Try again shortly.");
   }
-  if (!preview && (!transport || !SMTP_FROM))
+  if (!preview && (!sender || (!resendKey && !transport)))
     throw new HttpError(503, "Email delivery is not configured.");
   const code = String(randomInt(100000, 1000000));
   const hash = digest(email, code);
@@ -45,16 +47,30 @@ export async function sendCode(email: string) {
   if (!saved.rowCount)
     throw new HttpError(429, "Please wait a minute before requesting another code.");
   if (preview) return { previewCode: code };
+  const message = {
+    from: sender,
+    to: email,
+    subject: "Verify your Relay email",
+    text: `Your Relay code is ${code}. It expires in 10 minutes. Ignore this email if you did not request it.`,
+  };
   try {
-    await transport!.sendMail({
-      from: SMTP_FROM,
-      to: email,
-      subject: "Verify your Relay email",
-      text:
-        "Your Relay code is " +
-        code +
-        ". It expires in 10 minutes. Ignore this email if you did not request it.",
-    });
+    if (resendKey) {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(message),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!response.ok) {
+        console.error("Resend rejected signup email", response.status);
+        throw new Error("Resend request failed");
+      }
+    } else {
+      await transport!.sendMail(message);
+    }
   } catch {
     await pool.query("DELETE FROM signup_codes WHERE email=$1 AND digest=$2", [email, hash]);
     throw new HttpError(503, "Unable to send your code. Please try again.");
